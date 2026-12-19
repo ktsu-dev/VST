@@ -123,4 +123,41 @@ public sealed class DelayEffectTests
 			Assert.AreEqual(0.0f, output[i], 1e-6f, $"Tail not silenced at sample {i}");
 		}
 	}
+	[TestMethod]
+	[DataRow(float.NaN)]
+	[DataRow(float.PositiveInfinity)]
+	[DataRow(float.NegativeInfinity)]
+	public void ANonFiniteInputSampleDoesNotPoisonTheFeedbackLoop(float badSample)
+	{
+		DelayEffect effect = new();
+		const int blockSize = 512;
+		effect.Prepare(new AudioEffectSetup(SampleRate, blockSize));
+
+		// Defaults: 250 ms (12,000 samples), 35% feedback, 50% mix.
+		double[] parameters = [250.0, 35.0, 50.0];
+
+		float[] input = new float[blockSize];
+		float[] output = new float[blockSize];
+		input[0] = badSample;
+		Process(effect, parameters, input, output);
+
+		// Clean audio for well past several delay periods; once the bad sample's own block has
+		// gone, every later output sample must be finite.
+		const int blocks = 2 * 48000 / blockSize;
+		for (int block = 0; block < blocks; block++)
+		{
+			for (int i = 0; i < blockSize; i++)
+			{
+				int n = ((block + 1) * blockSize) + i;
+				input[i] = 0.5f * MathF.Sin(2.0f * MathF.PI * 440.0f * n / (float)SampleRate);
+			}
+
+			Process(effect, parameters, input, output);
+
+			for (int i = 0; i < blockSize; i++)
+			{
+				Assert.IsTrue(float.IsFinite(output[i]), $"Non-finite output ({output[i]}) at block {block + 1}, sample {i}, after a {badSample} input");
+			}
+		}
+	}
 }
