@@ -25,6 +25,18 @@ public sealed class DelayProcessor : EffectsHostProcessor<DelayModel>
 	/// <summary>The stable VST3 component class id of the Delay device.</summary>
 	public static readonly Guid ClassId = new("be26f34b-fa62-49a1-bc1c-6eb7293442cf");
 
+	/// <summary>
+	/// Initializes a new instance of the <see cref="DelayProcessor"/> class.
+	/// </summary>
+	/// <remarks>
+	/// The echoes ring for up to ~400 s at maximum feedback, and how long depends on the sample rate
+	/// and the parameters, neither of which is known here, so the Delay reports an infinite tail.
+	/// Reporting none lets hosts stop processing, or end an offline render, while echoes remain.
+	/// </remarks>
+	public DelayProcessor() : base(tailSamples: uint.MaxValue)
+	{
+	}
+
 	/// <inheritdoc/>
 	public override Guid ControllerClassId => DelayController.ClassId;
 }
