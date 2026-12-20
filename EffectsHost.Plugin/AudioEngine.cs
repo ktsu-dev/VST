@@ -180,14 +180,21 @@ public sealed class AudioEngine
 		float peakRight = 0.0f;
 		for (int i = 0; i < outputLeft.Length; i++)
 		{
-			peakLeft = MathF.Max(peakLeft, MathF.Abs(outputLeft[i]));
-			peakRight = MathF.Max(peakRight, MathF.Abs(outputRight[i]));
+			peakLeft = MaxFinite(peakLeft, outputLeft[i]);
+			peakRight = MaxFinite(peakRight, outputRight[i]);
 		}
 
 		// Dropping frames when the UI is not draining is the correct behaviour: the audio
 		// thread must never wait for a consumer.
 		_ = telemetry.TryEnqueue(new MeterFrame(peakLeft, peakRight));
 	}
+
+	/// <summary>
+	/// Folds a sample into a running peak, skipping NaN and infinite samples. MathF.Max returns NaN
+	/// when either side is NaN, and a NaN peak would stick in the editor's peak hold for good.
+	/// </summary>
+	private static float MaxFinite(float peak, float sample) =>
+		float.IsFinite(sample) ? MathF.Max(peak, MathF.Abs(sample)) : peak;
 
 	private void ApplyPostedParameterChange(int parameterIndex, double plainValue)
 	{

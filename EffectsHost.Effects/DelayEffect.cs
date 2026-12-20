@@ -15,7 +15,8 @@ using ktsu.Semantics;
 /// glide instead of clicking. Feedback decay tails cannot cause denormal CPU spikes because the
 /// delay line flushes denormal magnitudes to zero on write. The processing path performs no
 /// allocation, locking, or I/O; both delay lines are sized for <see cref="MaxDelayMilliseconds"/>
-/// in <see cref="Prepare"/>.
+/// in <see cref="Prepare"/>. A non-finite input sample passes through the dry path once but is
+/// never written into the delay lines, so it cannot recirculate.
 /// </remarks>
 public sealed class DelayEffect : IAudioEffect
 {
@@ -114,8 +115,8 @@ public sealed class DelayEffect : IAudioEffect
 			float wetLeft = left.ReadInterpolated(readAge);
 			float wetRight = right.ReadInterpolated(readAge);
 
-			left.Write(dryLeft + (wetLeft * feedback));
-			right.Write(dryRight + (wetRight * feedback));
+			left.Write(FiniteOrSilence(dryLeft + (wetLeft * feedback)));
+			right.Write(FiniteOrSilence(dryRight + (wetRight * feedback)));
 
 			block.OutputLeft[sample] = (dryLeft * dryLevel) + (wetLeft * mix);
 			block.OutputRight[sample] = (dryRight * dryLevel) + (wetRight * mix);
@@ -123,6 +124,12 @@ public sealed class DelayEffect : IAudioEffect
 
 		currentDelaySamples = delaySamples;
 	}
+
+	/// <summary>
+	/// Keeps a NaN or infinite sample out of the feedback loop. Once inside, it would recirculate on
+	/// every repeat, and the interpolated read would spread it to a neighbouring sample each time.
+	/// </summary>
+	private static float FiniteOrSilence(float sample) => float.IsFinite(sample) ? sample : 0.0f;
 
 	private float ToDelaySamples(double delayMilliseconds) =>
 		(float)Math.Clamp(delayMilliseconds / 1000.0 * sampleRate, 1.0, delayLeft?.Capacity ?? 1.0);

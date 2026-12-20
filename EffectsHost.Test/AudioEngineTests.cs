@@ -246,4 +246,30 @@ public sealed class AudioEngineTests
 		Assert.AreEqual(0.5f, last.PeakLeft, 0.05f);
 		Assert.AreEqual(0.5f, last.PeakRight, 0.05f);
 	}
+	[TestMethod]
+	[DataRow(float.NaN)]
+	[DataRow(float.PositiveInfinity)]
+	public void TelemetryPeaksStayFiniteWhenTheOutputIsNot(float badSample)
+	{
+		AudioEngine engine = new(new GainEffect());
+		engine.Prepare(new AudioEffectSetup(SampleRate, BlockSize));
+
+		float[] input = new float[BlockSize];
+		input[0] = badSample;
+		input[BlockSize / 2] = 0.5f;
+		float[] output = new float[BlockSize];
+
+		double[] hostNormalized = [engine.Effect.Parameters[GainEffect.GainParameterIndex].Range.Normalize(0.0)];
+		RunBlock(engine, hostNormalized, input, output);
+
+		bool any = false;
+		while (engine.TryReadTelemetry(out MeterFrame frame))
+		{
+			any = true;
+			Assert.IsTrue(float.IsFinite(frame.PeakLeft), $"Published a non-finite left peak ({frame.PeakLeft})");
+			Assert.IsTrue(float.IsFinite(frame.PeakRight), $"Published a non-finite right peak ({frame.PeakRight})");
+		}
+
+		Assert.IsTrue(any, "No telemetry was published");
+	}
 }
