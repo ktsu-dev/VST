@@ -11,23 +11,23 @@ using NPlug;
 /// with their model type and class ids; all processing behaviour lives here.
 /// </summary>
 /// <typeparam name="TModel">The model type describing the effect's parameters.</typeparam>
+/// <param name="tailSamples">
+/// How long, in samples, the effect keeps producing output after its input goes silent: 0 (the
+/// default) for none, or <see cref="uint.MaxValue"/> (VST3 <c>kInfiniteTail</c>) when the tail has
+/// no fixed bound. Hosts use it to decide how long to keep processing after the input stops, and how
+/// long an offline render runs. NPlug fixes it at construction, before the sample rate is known.
+/// </param>
 /// <remarks>
 /// <see cref="ProcessMain"/> is the real-time sanctuary: it snapshots the model's normalized
 /// parameter values into a preallocated buffer and hands the block to the <see cref="AudioEngine"/>.
 /// Nothing on that path allocates, locks, or blocks.
 /// </remarks>
-public abstract class EffectsHostProcessor<TModel> : AudioProcessor<TModel>
+public abstract class EffectsHostProcessor<TModel>(uint tailSamples = 0)
+	: AudioProcessor<TModel>(AudioSampleSizeSupport.Float32, latencySamples: 0, tailSamples, AudioProcessContextRequirementFlags.None)
 	where TModel : EffectsHostModel, new()
 {
 	private double[] hostNormalizedValues = [];
 	private long engineRegistrationId;
-
-	/// <summary>
-	/// Initializes a new instance of the <see cref="EffectsHostProcessor{TModel}"/> class.
-	/// </summary>
-	protected EffectsHostProcessor() : base(AudioSampleSizeSupport.Float32)
-	{
-	}
 
 	/// <summary>Gets the real-time engine, available once the processor has been initialized.</summary>
 	public AudioEngine? Engine { get; private set; }

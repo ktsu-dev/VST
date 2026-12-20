@@ -73,4 +73,37 @@ public sealed class HostShellTests
 		Assert.AreEqual(DelayProcessor.ClassId, factory.PluginClassInfos[2].ClassId);
 		Assert.AreEqual(DelayController.ClassId, factory.PluginClassInfos[3].ClassId);
 	}
+	[TestMethod]
+	public void DelayReportsAnInfiniteTail()
+	{
+		// VST3 kInfiniteTail. The Delay rings for ~400 s at maximum feedback, and its length depends
+		// on the sample rate and parameters, which are unknown when NPlug fixes the tail.
+		DelayProcessor processor = new();
+
+		Assert.AreEqual(uint.MaxValue, processor.TailSamples);
+	}
+
+	[TestMethod]
+	public void GainReportsNoTail()
+	{
+		GainProcessor processor = new();
+
+		Assert.AreEqual(0u, processor.TailSamples);
+	}
+
+	[TestMethod]
+	public void TailDoesNotChangeTheOtherProcessorSettings()
+	{
+		// The values NPlug's one-argument constructor used before the tail was passed through.
+		AssertDefaultSettings(new DelayProcessor());
+		AssertDefaultSettings(new GainProcessor());
+	}
+
+	private static void AssertDefaultSettings<TModel>(EffectsHostProcessor<TModel> processor)
+		where TModel : EffectsHostModel, new()
+	{
+		Assert.AreEqual(AudioSampleSizeSupport.Float32, processor.SampleSizeSupport);
+		Assert.AreEqual(0u, processor.LatencySamples);
+		Assert.AreEqual(AudioProcessContextRequirementFlags.None, processor.ProcessContextRequirementFlags);
+	}
 }
